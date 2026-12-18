@@ -14,48 +14,58 @@ import java.util.Locale;
 import java.util.TimeZone;
 import com.mendix.core.Core;
 import com.mendix.systemwideinterfaces.core.IContext;
-import com.mendix.webui.CustomJavaAction;
+import com.mendix.systemwideinterfaces.core.UserAction;
 
 /**
  * Format datetime by locale and time zone.
  */
-public class FormatDateTimeWithLocale extends CustomJavaAction<java.lang.String>
+public class FormatDateTimeWithLocale extends UserAction<java.lang.String>
 {
-	private java.util.Date date;
-	private java.lang.String pattern;
-	private java.lang.String timeZone;
-	private java.util.Date defaultValue;
-	private java.lang.String language;
-	private java.lang.String country;
+	private final java.util.Date date;
+	private final java.lang.String pattern;
+	private final java.lang.String timeZone;
+	private final java.util.Date defaultValue;
+	private final java.lang.String language;
+	private final java.lang.String country;
 
-	public FormatDateTimeWithLocale(IContext context, java.util.Date date, java.lang.String pattern, java.lang.String timeZone, java.util.Date defaultValue, java.lang.String language, java.lang.String country)
+	public FormatDateTimeWithLocale(
+		IContext context,
+		java.util.Date _date,
+		java.lang.String _pattern,
+		java.lang.String _timeZone,
+		java.util.Date _defaultValue,
+		java.lang.String _language,
+		java.lang.String _country
+	)
 	{
 		super(context);
-		this.date = date;
-		this.pattern = pattern;
-		this.timeZone = timeZone;
-		this.defaultValue = defaultValue;
-		this.language = language;
-		this.country = country;
+		this.date = _date;
+		this.pattern = _pattern;
+		this.timeZone = _timeZone;
+		this.defaultValue = _defaultValue;
+		this.language = _language;
+		this.country = _country;
 	}
 
 	@java.lang.Override
 	public java.lang.String executeAction() throws Exception
 	{
 		// BEGIN USER CODE
-	    SimpleDateFormat sdf = new SimpleDateFormat(pattern, new Locale(language, country));
+		Locale locale = tbncommon.LocaleUtils.toLocale(language, country);
+		SimpleDateFormat sdf = new SimpleDateFormat(pattern, locale);
+		if (timeZone != null && !timeZone.trim().isEmpty())
+			sdf.setTimeZone(TimeZone.getTimeZone(timeZone.trim()));
 
-	    if (date == null) {
-            return sdf.format(defaultValue);
-        }
-        
-        try {
-            sdf.setTimeZone(TimeZone.getTimeZone(timeZone));
-            return sdf.format(date);
-        } catch (Exception e) {
-            Core.getLogger(this.getClass().getSimpleName()).warn("Unable to format date " + date, e);
-            return sdf.format(defaultValue);
-        }
+		java.util.Date value = date != null ? date : defaultValue;
+		if (value == null)
+			return "";
+
+		try {
+			return sdf.format(value);
+		} catch (Exception e) {
+			Core.getLogger(this.getClass().getSimpleName()).warn("Unable to format date with pattern " + pattern, e);
+			return defaultValue == null ? "" : sdf.format(defaultValue);
+		}
 		// END USER CODE
 	}
 

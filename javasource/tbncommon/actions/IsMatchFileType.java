@@ -9,43 +9,50 @@
 
 package tbncommon.actions;
 
-import java.io.IOException;
 import java.io.InputStream;
-import org.apache.commons.lang3.StringUtils;
 import com.mendix.core.Core;
 import com.mendix.systemwideinterfaces.core.IContext;
-import com.mendix.webui.CustomJavaAction;
 import com.mendix.systemwideinterfaces.core.IMendixObject;
+import tbncommon.FileTypeDetector;
+import com.mendix.systemwideinterfaces.core.UserAction;
 
 /**
  * MimeType Ex. application/pdf;application/msword;text/plain;application/zip;image/jpeg;image/png
  */
-public class IsMatchFileType extends CustomJavaAction<java.lang.Boolean>
+public class IsMatchFileType extends UserAction<java.lang.Boolean>
 {
-	private IMendixObject __File;
-	private system.proxies.FileDocument File;
-	private java.lang.String MimeType;
+	/** @deprecated use File.getMendixObject() instead. */
+	@java.lang.Deprecated(forRemoval = true)
+	private final IMendixObject __File;
+	private final system.proxies.FileDocument File;
+	private final java.lang.String MimeType;
 
-	public IsMatchFileType(IContext context, IMendixObject File, java.lang.String MimeType)
+	public IsMatchFileType(
+		IContext context,
+		IMendixObject _file,
+		java.lang.String _mimeType
+	)
 	{
 		super(context);
-		this.__File = File;
-		this.MimeType = MimeType;
+		this.__File = _file;
+		this.File = _file == null ? null : system.proxies.FileDocument.initialize(getContext(), _file);
+		this.MimeType = _mimeType;
 	}
 
 	@java.lang.Override
 	public java.lang.Boolean executeAction() throws Exception
 	{
-		this.File = this.__File == null ? null : system.proxies.FileDocument.initialize(getContext(), __File);
-
 		// BEGIN USER CODE
-		try {
-			InputStream is = Core.getFileDocumentContent(getContext(), __File);
-			String hex = this.convertToHex(is);	
-            String fileType = this.convertToType(hex);
-            
-            //System.out.println(hex+" : "+fileType);
-			return StringUtils.containsIgnoreCase(MimeType, fileType);
+		if (__File == null || MimeType == null || MimeType.trim().isEmpty())
+			return false;
+
+		// Fails closed: content that cannot be identified never matches.
+		try (InputStream is = Core.getFileDocumentContent(getContext(), __File)) {
+			FileTypeDetector.FileType type = FileTypeDetector.detect(is);
+			boolean match = type.matchesAny(MimeType);
+			if (!match)
+				Core.getLogger("TBNCommon").debug("IsMatchFileType rejected file, detected " + FileTypeDetector.describe(type));
+			return match;
 		} catch (Exception e) {
 			throw new com.mendix.systemwideinterfaces.MendixRuntimeException(e);
 		}
@@ -63,57 +70,5 @@ public class IsMatchFileType extends CustomJavaAction<java.lang.Boolean>
 	}
 
 	// BEGIN EXTRA CODE
-	 private String convertToHex(InputStream is) throws IOException {
-			
-	        int bytesCounter = 0;
-	        int value = 0;
-	        StringBuilder sbHex = new StringBuilder();
-	        //StringBuilder sbText = new StringBuilder();
-	        StringBuilder sbResult = new StringBuilder();
-	        
-	        int i = 0;
-	        int max = 10000;
-
-	        while ((value = is.read()) != -1 && i++ < max) {
-	            //convert to hex value with "X" formatter
-	            sbHex.append(String.format("%02X ", value));
-
-	            //if 16 bytes are read, reset the counter, 
-	            //clear the StringBuilder for formatting purpose only.
-	            if (bytesCounter == 15) {
-	                sbResult.append(sbHex).append("\n");
-	                sbHex.setLength(0);
-	                bytesCounter = 0;
-	                break;
-	            } else {
-	                bytesCounter++;
-	            }
-	        }
-
-	        //if still got content
-	        if (bytesCounter != 0) {
-	            sbResult.append(sbHex).append("\n");
-	        }
-
-	        //System.out.println(sbResult);
-	        is.close();
-	        
-	        return sbResult.toString();
-	}
-	
-    private String convertToType(String hex){
-		String result = "";
-		
-		if(StringUtils.containsIgnoreCase(hex,"25 50 44 46")){ 
-		    result = "PDF;AI";
-		}else if (StringUtils.containsIgnoreCase(hex,"D0 CF 11 E0 A1 B1 1A E1")){ 
-			result = "DOC;XLS;PPT;VSD;MSI;MSG";
-		}else if ((StringUtils.containsIgnoreCase(hex,"50 4B 03 04")) && (!StringUtils.equalsIgnoreCase(hex, "50 4B 03 04 14 00 08 00 08 00"))){ 
-			result = "DOCX;XLSX;PPTX";
-		}else if (StringUtils.containsIgnoreCase(hex,"23 20 66 6F 72")){ 
-			result = "TXT";
-		}
-		return result;
-	}
 	// END EXTRA CODE
 }

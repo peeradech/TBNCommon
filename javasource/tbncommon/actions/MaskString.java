@@ -9,42 +9,46 @@
 
 package tbncommon.actions;
 
-import org.apache.commons.lang3.StringUtils;
 import com.mendix.systemwideinterfaces.core.IContext;
-import com.mendix.webui.CustomJavaAction;
 import tbncommon.actions.MaskUtils;
+import com.mendix.systemwideinterfaces.core.UserAction;
 
-public class MaskString extends CustomJavaAction<java.lang.String>
+public class MaskString extends UserAction<java.lang.String>
 {
-	private java.lang.String param;
-	private java.lang.Long start;
-	private java.lang.Long end;
-	private java.lang.String mask;
+	private final java.lang.String param;
+	private final java.lang.Long start;
+	private final java.lang.Long end;
+	private final java.lang.String mask;
 
-	public MaskString(IContext context, java.lang.String param, java.lang.Long start, java.lang.Long end, java.lang.String mask)
+	public MaskString(
+		IContext context,
+		java.lang.String _param,
+		java.lang.Long _start,
+		java.lang.Long _end,
+		java.lang.String _mask
+	)
 	{
 		super(context);
-		this.param = param;
-		this.start = start;
-		this.end = end;
-		this.mask = mask;
+		this.param = _param;
+		this.start = _start;
+		this.end = _end;
+		this.mask = _mask;
 	}
 
 	@java.lang.Override
 	public java.lang.String executeAction() throws Exception
 	{
 		// BEGIN USER CODE
-	    try
-        {
-	        if (StringUtils.isBlank(mask))
-	            throw new NullPointerException("Mask should not be null.");
-	            
-            return MaskUtils.maskString(param, start.intValue(), end.intValue(), mask.charAt(0));
-        }
-        catch (Exception e)
-        {
-            throw new com.mendix.systemwideinterfaces.MendixRuntimeException(e);
-        }
+		if (mask == null || mask.isEmpty())
+			throw new com.mendix.systemwideinterfaces.MendixRuntimeException("Mask should not be empty.");
+		if (start == null || end == null)
+			throw new com.mendix.systemwideinterfaces.MendixRuntimeException("Start and end should not be empty.");
+
+		try {
+			return MaskUtils.maskString(param, start.intValue(), end.intValue(), mask.charAt(0));
+		} catch (Exception e) {
+			throw new com.mendix.systemwideinterfaces.MendixRuntimeException(e);
+		}
 		// END USER CODE
 	}
 

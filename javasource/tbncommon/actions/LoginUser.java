@@ -14,34 +14,68 @@ import com.mendix.m2ee.api.IMxRuntimeResponse;
 import com.mendix.systemwideinterfaces.core.IContext;
 import com.mendix.systemwideinterfaces.core.IMendixObject;
 import com.mendix.systemwideinterfaces.core.ISession;
-import com.mendix.webui.CustomJavaAction;
+import com.mendix.systemwideinterfaces.core.IUser;
+import com.mendix.systemwideinterfaces.core.UserAction;
 
-public class LoginUser extends CustomJavaAction<java.lang.Boolean>
+public class LoginUser extends UserAction<java.lang.Boolean>
 {
-	private IMendixObject __user;
-	private system.proxies.User user;
+	/** @deprecated use user.getMendixObject() instead. */
+	@java.lang.Deprecated(forRemoval = true)
+	private final IMendixObject __user;
+	private final system.proxies.User user;
 
-	public LoginUser(IContext context, IMendixObject user)
+	public LoginUser(
+		IContext context,
+		IMendixObject _user
+	)
 	{
 		super(context);
-		this.__user = user;
+		this.__user = _user;
+		this.user = _user == null ? null : system.proxies.User.initialize(getContext(), _user);
 	}
 
 	@java.lang.Override
 	public java.lang.Boolean executeAction() throws Exception
 	{
-		this.user = this.__user == null ? null : system.proxies.User.initialize(getContext(), __user);
-
 		// BEGIN USER CODE
-		IMxRuntimeResponse response= this.getContext().getRuntimeResponse().get();
+		// SECURITY: this action signs in the given user WITHOUT checking a password.
+		// Only call it after your own authentication step (SSO callback, OTP, etc.) has
+		// verified the identity, and never pass a user chosen by the client.
+		if (this.user == null)
+			throw new IllegalArgumentException("User should not be empty.");
 
-        IContext systemContext = Core.createSystemContext();
+		IMxRuntimeResponse response = this.getContext().getRuntimeResponse()
+				.orElseThrow(() -> new IllegalStateException("LoginUser must be called from a web request (no HTTP response available)."));
 
-        ISession newSession = Core.initializeSession(Core.getUser(systemContext, user.getName()), "");
-        response.addCookie("XASSESSIONID", newSession.getId().toString(),"/" ,"" ,-1 );
-        response.addCookie("XASID", "0." + Core.getXASId(),"/" ,"" ,-1);
-        
-        return true;
+		IContext systemContext = Core.createSystemContext();
+		system.proxies.User target = system.proxies.User.initialize(systemContext, __user);
+		if (Boolean.TRUE.equals(target.getBlocked(systemContext)) || !Boolean.TRUE.equals(target.getActive(systemContext)))
+			throw new IllegalStateException("User is blocked or inactive.");
+
+		IUser mxUser = Core.getUser(systemContext, target.getName(systemContext));
+		if (mxUser == null)
+			// The session is created in its own transaction: a user created in the caller's
+			// transaction is not visible yet (e.g. just-in-time SSO provisioning).
+			throw new IllegalStateException("User not found. If the user was created in this microflow, commit it and call "
+					+ "CommunityCommons.EndTransaction (then StartTransaction) before LoginUser.");
+
+		// End the caller's current (e.g. anonymous) session so its id cannot be reused.
+		ISession currentSession = this.getContext().getSession();
+		if (currentSession != null && currentSession.getUser(this.getContext()) != null
+				&& currentSession.getUser(this.getContext()).isAnonymous())
+			Core.logout(currentSession);
+
+		// initializeSession always creates a new session id (prevents session fixation).
+		ISession newSession = Core.initializeSession(mxUser, null);
+
+		// HttpOnly session cookies. (The 7-argument addCookie overload would prefix the name with
+		// "__Host-", which the Mendix client does not expect, so it is not used here.)
+		String sessionCookieName = Core.getConfiguration().getSessionIdCookieName();
+		response.addCookie(sessionCookieName, newSession.getId().toString(), "/", "", -1, true);
+		response.addCookie("XASID", "0." + Core.getXASId(), "/", "", -1, true);
+
+		Core.getLogger("TBNCommon").info("LoginUser: session created for user '" + mxUser.getName() + "'.");
+		return true;
 		// END USER CODE
 	}
 

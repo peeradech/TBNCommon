@@ -1,0 +1,26 @@
+mdl 1;
+
+/* Java libraries used by the TBNCommon Java actions, resolved by Gradle into vendorlib/.
+   Versions verified on Maven Central and scanned with trivy (see FINDINGS.md). */
+
+-- CountLineFileExcel, and legacy Office detection in FileTypeDetector
+alter module "TBNCommon"
+  add jar dependency if not exists (
+    group    = 'org.apache.poi',
+    artifact = 'poi-ooxml',
+    version  = '6.0.1',
+    included = true,
+  );
+alter module "TBNCommon"
+  set jar dependency 'org.apache.poi:poi-ooxml' version '6.0.1';
+
+-- IsValidDate (Joda pattern syntax kept for backward compatibility)
+alter module "TBNCommon"
+  add jar dependency if not exists (
+    group    = 'joda-time',
+    artifact = 'joda-time',
+    version  = '2.15.2',
+    included = true,
+  );
+alter module "TBNCommon"
+  set jar dependency 'joda-time:joda-time' version '2.15.2';

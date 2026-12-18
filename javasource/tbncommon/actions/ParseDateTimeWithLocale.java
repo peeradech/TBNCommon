@@ -13,40 +13,51 @@ import java.text.SimpleDateFormat;
 import java.util.Locale;
 import com.mendix.core.Core;
 import com.mendix.systemwideinterfaces.core.IContext;
-import com.mendix.webui.CustomJavaAction;
+import com.mendix.systemwideinterfaces.core.UserAction;
 
 /**
  * Parse string to datetime by locale
  */
-public class ParseDateTimeWithLocale extends CustomJavaAction<java.util.Date>
+public class ParseDateTimeWithLocale extends UserAction<java.util.Date>
 {
-	private java.lang.String date;
-	private java.lang.String pattern;
-	private java.lang.String language;
-	private java.lang.String country;
-	private java.util.Date defaultValue;
+	private final java.lang.String date;
+	private final java.lang.String pattern;
+	private final java.lang.String language;
+	private final java.lang.String country;
+	private final java.util.Date defaultValue;
 
-	public ParseDateTimeWithLocale(IContext context, java.lang.String date, java.lang.String pattern, java.lang.String language, java.lang.String country, java.util.Date defaultValue)
+	public ParseDateTimeWithLocale(
+		IContext context,
+		java.lang.String _date,
+		java.lang.String _pattern,
+		java.lang.String _language,
+		java.lang.String _country,
+		java.util.Date _defaultValue
+	)
 	{
 		super(context);
-		this.date = date;
-		this.pattern = pattern;
-		this.language = language;
-		this.country = country;
-		this.defaultValue = defaultValue;
+		this.date = _date;
+		this.pattern = _pattern;
+		this.language = _language;
+		this.country = _country;
+		this.defaultValue = _defaultValue;
 	}
 
 	@java.lang.Override
 	public java.util.Date executeAction() throws Exception
 	{
 		// BEGIN USER CODE
-	    try {
-            SimpleDateFormat dateFormat = new SimpleDateFormat(this.pattern, new Locale(language, country));
-            return dateFormat.parse(this.date);
-        } catch (Exception e) {
-            Core.getLogger(this.getClass().getSimpleName()).warn("Unable to format date " + this.date, e);
-            return this.defaultValue;
-        }
+		if (this.date == null || this.pattern == null)
+			return this.defaultValue;
+		try {
+			Locale locale = tbncommon.LocaleUtils.toLocale(language, country);
+			SimpleDateFormat dateFormat = new SimpleDateFormat(this.pattern, locale);
+			return dateFormat.parse(this.date);
+		} catch (Exception e) {
+			// Do not log the input value: it may contain personal data.
+			Core.getLogger(this.getClass().getSimpleName()).warn("Unable to parse date with pattern " + this.pattern + ": " + e.getMessage());
+			return this.defaultValue;
+		}
 		// END USER CODE
 	}
 

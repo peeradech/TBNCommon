@@ -9,54 +9,64 @@
 
 package tbncommon.actions;
 
-import java.io.File;
-import org.apache.commons.io.FileUtils;
-import org.apache.commons.lang3.StringUtils;
+import java.io.IOException;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.util.regex.Pattern;
+import com.mendix.core.Core;
 import com.mendix.systemwideinterfaces.core.IContext;
-import com.mendix.webui.CustomJavaAction;
+import com.mendix.systemwideinterfaces.core.UserAction;
 
 /**
  * Move file from source path to 'data/files/' of Mendix structure.
  */
-public class MoveFileToLocalStorage extends CustomJavaAction<java.lang.Boolean>
+public class MoveFileToLocalStorage extends UserAction<java.lang.Boolean>
 {
-	private java.lang.String sourcePath;
+	private final java.lang.String sourcePath;
 
-	public MoveFileToLocalStorage(IContext context, java.lang.String sourcePath)
+	public MoveFileToLocalStorage(
+		IContext context,
+		java.lang.String _sourcePath
+	)
 	{
 		super(context);
-		this.sourcePath = sourcePath;
+		this.sourcePath = _sourcePath;
 	}
 
 	@java.lang.Override
 	public java.lang.Boolean executeAction() throws Exception
 	{
 		// BEGIN USER CODE
-	    try
-        {
-	    	if (StringUtils.isEmpty(sourcePath))
-	    		throw new Exception();
-	    	//Core.getConfiguration().getBasePath().getAbsolutePath() + "/data/files/" <-- old version
-	        File fs = new File(sourcePath);
-	        File[] m = fs.listFiles();
-	        
-	        for (int i = 0; i < m.length; i++)
-	        {
-	            if (m[i].isFile())
-	            {
-	                File f = m[i];
-	                String stPath = StringUtils.substring(f.getName(), 0, 2);
-	                String ndPath = StringUtils.substring(f.getName(), 2, 4);
-	                FileUtils.moveFileToDirectory(m[i], new File(fs.getAbsolutePath() + "/" + stPath + "/" + ndPath), true);
-	            }
-	        }
-	        
-	        return true;
-        }
-        catch (Exception e)
-        {
-            throw new com.mendix.systemwideinterfaces.MendixRuntimeException(e);
-        }
+		if (sourcePath == null || sourcePath.trim().isEmpty())
+			throw new IllegalArgumentException("Source path should not be empty.");
+
+		try {
+			// Only folders inside <app>/data/files may be reorganised (prevents path traversal and
+			// moving arbitrary files on the server).
+			Path filesRoot = Core.getConfiguration().getBasePath().toPath().resolve("data").resolve("files").toRealPath();
+			Path source = Path.of(sourcePath.trim()).toRealPath();
+			if (!source.startsWith(filesRoot))
+				throw new SecurityException("Source path must be inside " + filesRoot);
+			if (!Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS))
+				throw new IllegalArgumentException("Source path is not a folder.");
+
+			try (DirectoryStream<Path> files = Files.newDirectoryStream(source)) {
+				for (Path f : files) {
+					String name = f.getFileName().toString();
+					// Mendix file storage names files by UUID; skip anything else, folders and symbolic links.
+					if (!Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS) || !UUID_NAME.matcher(name).matches())
+						continue;
+					Path targetDir = source.resolve(name.substring(0, 2)).resolve(name.substring(2, 4));
+					Files.createDirectories(targetDir);
+					Files.move(f, targetDir.resolve(name));
+				}
+			}
+			return true;
+		} catch (IOException | RuntimeException e) {
+			throw new com.mendix.systemwideinterfaces.MendixRuntimeException(e);
+		}
 		// END USER CODE
 	}
 
@@ -71,5 +81,6 @@ public class MoveFileToLocalStorage extends CustomJavaAction<java.lang.Boolean>
 	}
 
 	// BEGIN EXTRA CODE
+	private static final Pattern UUID_NAME = Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 	// END EXTRA CODE
 }

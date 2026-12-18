@@ -9,35 +9,38 @@
 
 package tbncommon.actions;
 
-import org.joda.time.DateTime;
 import org.joda.time.format.DateTimeFormat;
-import org.joda.time.format.DateTimeFormatter;
 import com.mendix.systemwideinterfaces.core.IContext;
-import com.mendix.webui.CustomJavaAction;
+import com.mendix.systemwideinterfaces.core.UserAction;
 
-public class IsValidDate extends CustomJavaAction<java.lang.Boolean>
+public class IsValidDate extends UserAction<java.lang.Boolean>
 {
-	private java.lang.String strDate;
-	private java.lang.String format;
+	private final java.lang.String strDate;
+	private final java.lang.String format;
 
-	public IsValidDate(IContext context, java.lang.String strDate, java.lang.String format)
+	public IsValidDate(
+		IContext context,
+		java.lang.String _strDate,
+		java.lang.String _format
+	)
 	{
 		super(context);
-		this.strDate = strDate;
-		this.format = format;
+		this.strDate = _strDate;
+		this.format = _format;
 	}
 
 	@java.lang.Override
 	public java.lang.Boolean executeAction() throws Exception
 	{
 		// BEGIN USER CODE
-		 try {
-	            DateTimeFormatter formatter = DateTimeFormat.forPattern(format);
-	            DateTime d = formatter.parseDateTime(strDate);
-	        } catch (Exception e) {
-	            return false;
-	        }
-		  return true;
+		if (strDate == null || format == null || format.isEmpty())
+			return false;
+		try {
+			DateTimeFormat.forPattern(format).parseDateTime(strDate);
+			return true;
+		} catch (Exception e) {
+			return false;
+		}
 		// END USER CODE
 	}
 

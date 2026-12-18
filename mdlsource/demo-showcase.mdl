@@ -1,0 +1,165 @@
+mdl 1;
+
+/* Test app showcase for TBNCommon (not part of the TBNCommon module).
+   Runs each function live on the home page; used for the Marketplace screenshots. */
+
+/** One line on the showcase page: a TBNCommon function, its input and its live output. */
+create or modify non-persistent entity MyFirstModule."DemoResult" (
+  "Sort": Integer,
+  "Category": String(50),
+  "FunctionName": String(100),
+  "Input": String(400),
+  "Output": String(400)
+);
+
+grant read * on entity MyFirstModule."DemoResult" to MyFirstModule."User";
+
+/** Data source of the showcase: calls each TBNCommon function and returns the results. */
+create or modify microflow MyFirstModule."DS_TBNCommonShowcase" ()
+returns list of MyFirstModule."DemoResult"
+folder 'TBNCommon showcase'
+begin
+  $Results = create list of MyFirstModule."DemoResult";
+  -- FormatDateTimeWithLocale
+  $d1 = call java action TBNCommon.FormatDateTimeWithLocale(date = [%CurrentDateTime%], pattern = 'd MMMM yyyy HH:mm', timeZone = 'Asia/Bangkok', defaultValue = empty, language = 'th', country = 'TH');
+  $r1 = create MyFirstModule."DemoResult" ("Sort" = 1, "Category" = 'Date', "FunctionName" = 'FormatDateTimeWithLocale', "Input" = 'now, d MMMM yyyy HH:mm, Asia/Bangkok, th-TH', "Output" = $d1);
+  add $r1 to $Results;
+  -- FormatDateTimeWithLocale
+  $d2 = call java action TBNCommon.FormatDateTimeWithLocale(date = [%CurrentDateTime%], pattern = 'EEEE d MMMM yyyy', timeZone = 'Asia/Bangkok', defaultValue = empty, language = 'en', country = 'US');
+  $r2 = create MyFirstModule."DemoResult" ("Sort" = 2, "Category" = 'Date', "FunctionName" = 'FormatDateTimeWithLocale', "Input" = 'now, EEEE d MMMM yyyy, Asia/Bangkok, en-US', "Output" = $d2);
+  add $r2 to $Results;
+  -- ParseDateTimeWithLocale
+  $p1 = call java action TBNCommon.ParseDateTimeWithLocale(date = '18 ธันวาคม 2569', pattern = 'd MMMM yyyy', language = 'th', country = 'TH', defaultValue = empty);
+  $r3 = create MyFirstModule."DemoResult" ("Sort" = 3, "Category" = 'Date', "FunctionName" = 'ParseDateTimeWithLocale', "Input" = '18 ธันวาคม 2569 (th-TH)', "Output" = formatDateTimeUTC($p1, 'yyyy-MM-dd'));
+  add $r3 to $Results;
+  -- IsValidDate
+  $v1 = call java action TBNCommon.IsValidDate(strDate = '30/02/2023', format = 'dd/MM/yyyy');
+  $r4 = create MyFirstModule."DemoResult" ("Sort" = 4, "Category" = 'Date', "FunctionName" = 'IsValidDate', "Input" = '30/02/2023, dd/MM/yyyy', "Output" = toString($v1));
+  add $r4 to $Results;
+  -- IsMatchFileType
+  $f1 = create System.FileDocument (Name = 'invoice.pdf');
+  $ok_f1 = call java action CommunityCommons.Base64DecodeToFile(encoded = 'JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbXS9Db3VudCAwPj5lbmRvYmoKdHJhaWxlcjw8L1Jvb3QgMSAwIFI+PgolJUVPRgo=', targetFile = $f1);
+  $m1 = call java action TBNCommon.IsMatchFileType(File = $f1, MimeType = 'PDF;DOCX');
+  delete $f1;
+  $r5 = create MyFirstModule."DemoResult" ("Sort" = 5, "Category" = 'File', "FunctionName" = 'IsMatchFileType', "Input" = 'invoice.pdf (real PDF), allow PDF;DOCX', "Output" = toString($m1));
+  add $r5 to $Results;
+  -- IsMatchFileType
+  $f2 = create System.FileDocument (Name = 'invoice.pdf');
+  $ok_f2 = call java action CommunityCommons.Base64DecodeToFile(encoded = 'TVoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQRQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==', targetFile = $f2);
+  $m2 = call java action TBNCommon.IsMatchFileType(File = $f2, MimeType = 'PDF;DOCX');
+  delete $f2;
+  $r6 = create MyFirstModule."DemoResult" ("Sort" = 6, "Category" = 'File', "FunctionName" = 'IsMatchFileType', "Input" = 'invoice.pdf (renamed .exe), allow PDF;DOCX', "Output" = toString($m2));
+  add $r6 to $Results;
+  -- IsMatchMimeType
+  $f3 = create System.FileDocument (Name = 'report.xlsx');
+  $ok_f3 = call java action CommunityCommons.Base64DecodeToFile(encoded = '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', targetFile = $f3);
+  $m3 = call java action TBNCommon.IsMatchMimeType(File = $f3, MimeType = 'application/pdf;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  delete $f3;
+  $r7 = create MyFirstModule."DemoResult" ("Sort" = 7, "Category" = 'File', "FunctionName" = 'IsMatchMimeType', "Input" = 'report.xlsx, allow application/pdf;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', "Output" = toString($m3));
+  add $r7 to $Results;
+  -- CountLineFileExcel
+  $f4 = create System.FileDocument (Name = 'report.xlsx');
+  $ok_f4 = call java action CommunityCommons.Base64DecodeToFile(encoded = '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', targetFile = $f4);
+  $c1 = call java action TBNCommon.CountLineFileExcel(ImportExcelDoc = $f4);
+  delete $f4;
+  $r8 = create MyFirstModule."DemoResult" ("Sort" = 8, "Category" = 'File', "FunctionName" = 'CountLineFileExcel', "Input" = 'report.xlsx (5 rows)', "Output" = toString($c1));
+  add $r8 to $Results;
+  -- HashFile
+  $f5 = create System.FileDocument (Name = 'invoice.pdf');
+  $ok_f5 = call java action CommunityCommons.Base64DecodeToFile(encoded = 'JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbXS9Db3VudCAwPj5lbmRvYmoKdHJhaWxlcjw8L1Jvb3QgMSAwIFI+PgolJUVPRgo=', targetFile = $f5);
+  $h1 = call java action TBNCommon.HashFile(file = $f5);
+  delete $f5;
+  $r9 = create MyFirstModule."DemoResult" ("Sort" = 9, "Category" = 'File', "FunctionName" = 'HashFile', "Input" = 'invoice.pdf', "Output" = $h1);
+  add $r9 to $Results;
+  -- MaskEmail
+  $s1 = call java action TBNCommon.MaskEmail(email = 'somchai@tbn.co.th', mask = '*');
+  $r10 = create MyFirstModule."DemoResult" ("Sort" = 10, "Category" = 'String', "FunctionName" = 'MaskEmail', "Input" = 'somchai@tbn.co.th, mask *', "Output" = $s1);
+  add $r10 to $Results;
+  -- MaskString
+  $s2 = call java action TBNCommon.MaskString(param = '0812345678', start = 3, end = 7, mask = 'X');
+  $r11 = create MyFirstModule."DemoResult" ("Sort" = 11, "Category" = 'String', "FunctionName" = 'MaskString', "Input" = '0812345678, 3..7, mask X', "Output" = $s2);
+  add $r11 to $Results;
+  -- NumberToThaiText
+  $t1 = call java action TBNCommon.NumberToThaiText(Amount = 12345678901234.5);
+  $r12 = create MyFirstModule."DemoResult" ("Sort" = 12, "Category" = 'String', "FunctionName" = 'NumberToThaiText', "Input" = '12345678901234.5', "Output" = $t1);
+  add $r12 to $Results;
+  -- NumberToThaiBahtText
+  $t2 = call java action TBNCommon.NumberToThaiBahtText(Amount = 1500.75);
+  $r13 = create MyFirstModule."DemoResult" ("Sort" = 13, "Category" = 'String', "FunctionName" = 'NumberToThaiBahtText', "Input" = '1500.75', "Output" = $t2);
+  add $r13 to $Results;
+  -- TranslateAmount (4.x API)
+  $t3 = call microflow TBNCommon.TranslateAmount(AmountUnit = '2,500');
+  $r14 = create MyFirstModule."DemoResult" ("Sort" = 14, "Category" = 'Microflow', "FunctionName" = 'TranslateAmount (4.x API)', "Input" = '2,500', "Output" = $t3);
+  add $r14 to $Results;
+  -- DS_Metadata
+  $md = call microflow TBNCommon.DS_Metadata();
+  $r15 = create MyFirstModule."DemoResult" ("Sort" = 15, "Category" = 'Microflow', "FunctionName" = 'DS_Metadata', "Input" = 'metadata.json', "Output" = 'Mendix ' + $md/RuntimeVersion);
+  add $r15 to $Results;
+  -- IsThaiCitizenID
+  declare $b16 Boolean = false;
+  if TBNCommon.IsThaiCitizenID(citizenID = '1-1017-00203-45-0') then
+    set $b16 = true;
+  end if;
+  $r16 = create MyFirstModule."DemoResult" ("Sort" = 16, "Category" = 'Rule', "FunctionName" = 'IsThaiCitizenID', "Input" = '1-1017-00203-45-0', "Output" = toString($b16));
+  add $r16 to $Results;
+  -- IsMobile
+  declare $b17 Boolean = false;
+  if TBNCommon.IsMobile(mobileNumber = '0812345678') then
+    set $b17 = true;
+  end if;
+  $r17 = create MyFirstModule."DemoResult" ("Sort" = 17, "Category" = 'Rule', "FunctionName" = 'IsMobile', "Input" = '0812345678', "Output" = toString($b17));
+  add $r17 to $Results;
+  -- IsEmailFormat
+  declare $b18 Boolean = false;
+  if TBNCommon.IsEmailFormat(input = 'somchai@tbn.co.th') then
+    set $b18 = true;
+  end if;
+  $r18 = create MyFirstModule."DemoResult" ("Sort" = 18, "Category" = 'Rule', "FunctionName" = 'IsEmailFormat', "Input" = 'somchai@tbn.co.th', "Output" = toString($b18));
+  add $r18 to $Results;
+  -- IsString_TH
+  declare $b19 Boolean = false;
+  if TBNCommon.IsString_TH(Input = 'สวัสดี123') then
+    set $b19 = true;
+  end if;
+  $r19 = create MyFirstModule."DemoResult" ("Sort" = 19, "Category" = 'Rule', "FunctionName" = 'IsString_TH', "Input" = 'สวัสดี123', "Output" = toString($b19));
+  add $r19 to $Results;
+  -- Session
+  $r20 = create MyFirstModule."DemoResult" ("Sort" = 20, "Category" = 'Session', "FunctionName" = 'Signed in as', "Input" = 'LoginUser / Logout', "Output" = $currentUser/Name);
+  add $r20 to $Results;
+  return $Results;
+end;
+
+grant execute on microflow MyFirstModule."DS_TBNCommonShowcase" to MyFirstModule."User";
+
+create or modify page MyFirstModule."Home" (
+  Title: 'TBNCommon',
+  Layout: Atlas_UI_Resources.Atlas_Default,
+  Class: 'page-dashboard'
+) {
+  container cHeader (Class: 'pageheader') {
+    dynamictext tTitle (Content: 'TBNCommon 5.0.0', RenderMode: H2, Class: 'pageheader-title')
+    dynamictext tSub (Content: 'Live results from the TBNCommon Java actions, microflows and rules on Mendix 10.24', RenderMode: Paragraph, Class: 'pageheader-subtitle')
+  }
+  container cBody (Class: 'card') {
+    layoutgrid gHead {
+      row (Class: 'tbn-head') {
+        column (DesktopWidth: 2, TabletWidth: 2, PhoneWidth: 12) { dynamictext hCat (Content: 'Category', RenderMode: H5) }
+        column (DesktopWidth: 3, TabletWidth: 3, PhoneWidth: 12) { dynamictext hFn (Content: 'Function', RenderMode: H5) }
+        column (DesktopWidth: 4, TabletWidth: 4, PhoneWidth: 12) { dynamictext hIn (Content: 'Input', RenderMode: H5) }
+        column (DesktopWidth: 3, TabletWidth: 3, PhoneWidth: 12) { dynamictext hOut (Content: 'Result', RenderMode: H5) }
+      }
+    }
+    listview lvResults (DataSource: MICROFLOW MyFirstModule."DS_TBNCommonShowcase", Class: 'lv-bordered') {
+      layoutgrid gRow {
+        row {
+          column (DesktopWidth: 2, TabletWidth: 2, PhoneWidth: 12) { dynamictext vCat (Content: '{1}', ContentParams: ({1} = Category), RenderMode: Paragraph) }
+          column (DesktopWidth: 3, TabletWidth: 3, PhoneWidth: 12) { dynamictext vFn (Content: '{1}', ContentParams: ({1} = FunctionName), RenderMode: Paragraph) }
+          column (DesktopWidth: 4, TabletWidth: 4, PhoneWidth: 12) { dynamictext vIn (Content: '{1}', ContentParams: ({1} = Input), RenderMode: Paragraph) }
+          column (DesktopWidth: 3, TabletWidth: 3, PhoneWidth: 12) { dynamictext vOut (Content: '{1}', ContentParams: ({1} = Output), RenderMode: Paragraph) }
+        }
+      }
+    }
+  }
+};
+
+grant view on page MyFirstModule."Home" to MyFirstModule."User";

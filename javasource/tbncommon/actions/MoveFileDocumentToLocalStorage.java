@@ -9,60 +9,66 @@
 
 package tbncommon.actions;
 
-import java.io.File;
 import java.io.InputStream;
-import org.apache.commons.io.FileUtils;
-import org.apache.commons.lang3.StringUtils;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import com.mendix.core.Core;
 import com.mendix.systemwideinterfaces.core.IContext;
-import com.mendix.webui.CustomJavaAction;
 import com.mendix.systemwideinterfaces.core.IMendixObject;
+import com.mendix.systemwideinterfaces.core.UserAction;
 
 /**
  * Download file from S3 to local storage by Mendix structure.
  */
-public class MoveFileDocumentToLocalStorage extends CustomJavaAction<java.lang.Boolean>
+public class MoveFileDocumentToLocalStorage extends UserAction<java.lang.Boolean>
 {
-	private IMendixObject __file;
-	private system.proxies.FileDocument file;
+	/** @deprecated use file.getMendixObject() instead. */
+	@java.lang.Deprecated(forRemoval = true)
+	private final IMendixObject __file;
+	private final system.proxies.FileDocument file;
 
-	public MoveFileDocumentToLocalStorage(IContext context, IMendixObject file)
+	public MoveFileDocumentToLocalStorage(
+		IContext context,
+		IMendixObject _file
+	)
 	{
 		super(context);
-		this.__file = file;
+		this.__file = _file;
+		this.file = _file == null ? null : system.proxies.FileDocument.initialize(getContext(), _file);
 	}
 
 	@java.lang.Override
 	public java.lang.Boolean executeAction() throws Exception
 	{
-		this.file = this.__file == null ? null : system.proxies.FileDocument.initialize(getContext(), __file);
-
 		// BEGIN USER CODE
-        try
-        {
-            String uuid = __file.getValue(getContext(), "__UUID__");
-            InputStream is = Core.getFileDocumentContent(getContext(), file.getMendixObject());
-            
-            String stPath = StringUtils.substring(uuid, 0, 2);
-            String ndPath = StringUtils.substring(uuid, 2, 4);
-            String basePath = Core.getConfiguration().getBasePath().getAbsolutePath() + "/data/files/";
-            
-            // copy input stream to file
-            File fis = new File(basePath + uuid);
-            FileUtils.copyInputStreamToFile(is, fis);
-            
-            // move to folder structure of mendix
-            File output = new File(basePath + stPath + "/" + ndPath );
-            FileUtils.moveFileToDirectory(fis, output, true);
-            
-            is.close();
-            
-            return true;
-        }
-        catch (Exception e)
-        {
-            throw new com.mendix.systemwideinterfaces.MendixRuntimeException(e);
-        }
+		if (__file == null)
+			throw new IllegalArgumentException("File should not be empty.");
+
+		String uuid = __file.getValue(getContext(), "__UUID__");
+		// The UUID becomes part of a file path: only accept a real UUID (no path separators or '..').
+		if (uuid == null || !uuid.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))
+			throw new IllegalArgumentException("File document has no valid UUID.");
+
+		Path filesRoot = Core.getConfiguration().getBasePath().toPath().resolve("data").resolve("files").toAbsolutePath().normalize();
+		Path targetDir = filesRoot.resolve(uuid.substring(0, 2)).resolve(uuid.substring(2, 4)).normalize();
+		Path target = targetDir.resolve(uuid).normalize();
+		if (!target.startsWith(filesRoot))
+			throw new SecurityException("Target path is outside the data/files folder.");
+
+		try (InputStream is = Core.getFileDocumentContent(getContext(), file.getMendixObject())) {
+			Files.createDirectories(targetDir);
+			Path tmp = Files.createTempFile(targetDir, uuid, ".tmp");
+			try {
+				Files.copy(is, tmp, StandardCopyOption.REPLACE_EXISTING);
+				Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} finally {
+				Files.deleteIfExists(tmp);
+			}
+			return true;
+		} catch (Exception e) {
+			throw new com.mendix.systemwideinterfaces.MendixRuntimeException(e);
+		}
 		// END USER CODE
 	}
 

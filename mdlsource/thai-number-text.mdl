@@ -1,0 +1,42 @@
+mdl 1;
+/* Thai number reading in Java (tbncommon.ThaiNumberText) replaces the NumberString microflow. */
+
+/** Reads a number as Thai words: 1250000 -> หนึ่งล้านสองแสนห้าหมื่น, 12.5 -> สิบสองจุดห้า, -5 -> ลบห้า, 0 -> ศูนย์. Any number of digits. Empty input returns an empty string. */
+create or modify java action TBNCommon."NumberToThaiText" folder 'Java/String'(
+  /** The number to read. */
+  "Amount": Decimal
+) returns String as $ThaiText
+exposed as 'Number to Thai text' in 'String'
+as $$
+return tbncommon.ThaiNumberText.toText(Amount);
+$$;
+
+/** Thai baht text as on a receipt or cheque (like Excel BAHTTEXT), rounded half-up to satang: 21.25 -> ยี่สิบเอ็ดบาทยี่สิบห้าสตางค์, 100 -> หนึ่งร้อยบาทถ้วน. Empty input returns an empty string. */
+create or modify java action TBNCommon."NumberToThaiBahtText" folder 'Java/String'(
+  /** The amount in baht. */
+  "Amount": Decimal
+) returns String as $BahtText
+exposed as 'Number to Thai baht text' in 'String'
+as $$
+return tbncommon.ThaiNumberText.toBahtText(Amount);
+$$;
+
+/** Kept for compatibility with 4.x and earlier: reads a number given as text (commas and spaces allowed) as Thai words. Returns an empty string when the text is not a number. New code: call the Java action NumberToThaiText. */
+create or modify microflow TBNCommon."TranslateAmount" (
+  $AmountUnit: String
+)
+returns String
+folder 'Microflow/Translate Amount'
+begin
+  if $AmountUnit = empty or trim($AmountUnit) = '' then
+    return '';
+  end if;
+  declare $Amount Decimal = parseDecimal(replaceAll($AmountUnit, '[,\s]', ''), empty);
+  if $Amount = empty then
+    return '';
+  end if;
+  $ThaiText = call java action TBNCommon."NumberToThaiText"("Amount" = $Amount);
+  return $ThaiText;
+end;
+
+drop microflow if exists TBNCommon."NumberString";

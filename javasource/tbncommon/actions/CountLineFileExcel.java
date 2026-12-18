@@ -10,15 +10,14 @@
 package tbncommon.actions;
 
 import java.io.InputStream;
-import org.apache.poi.hssf.usermodel.HSSFSheet;
-import org.apache.poi.hssf.usermodel.HSSFWorkbook;
-import org.apache.poi.xssf.usermodel.XSSFSheet;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import com.mendix.core.Core;
 import com.mendix.core.CoreException;
 import com.mendix.systemwideinterfaces.core.IContext;
-import com.mendix.webui.CustomJavaAction;
 import com.mendix.systemwideinterfaces.core.IMendixObject;
+import com.mendix.systemwideinterfaces.core.UserAction;
 
 /**
  * int getLastRowNum()
@@ -26,59 +25,49 @@ import com.mendix.systemwideinterfaces.core.IMendixObject;
  * Returns:
  * last row contained on this sheet (0-based) or -1 if no row exists
  */
-public class CountLineFileExcel extends CustomJavaAction<java.lang.Long>
+public class CountLineFileExcel extends UserAction<java.lang.Long>
 {
-	private IMendixObject __ImportExcelDoc;
-	private system.proxies.FileDocument ImportExcelDoc;
+	/** @deprecated use ImportExcelDoc.getMendixObject() instead. */
+	@java.lang.Deprecated(forRemoval = true)
+	private final IMendixObject __ImportExcelDoc;
+	private final system.proxies.FileDocument ImportExcelDoc;
 
-	public CountLineFileExcel(IContext context, IMendixObject ImportExcelDoc)
+	public CountLineFileExcel(
+		IContext context,
+		IMendixObject _importExcelDoc
+	)
 	{
 		super(context);
-		this.__ImportExcelDoc = ImportExcelDoc;
+		this.__ImportExcelDoc = _importExcelDoc;
+		this.ImportExcelDoc = _importExcelDoc == null ? null : system.proxies.FileDocument.initialize(getContext(), _importExcelDoc);
 	}
 
 	@java.lang.Override
 	public java.lang.Long executeAction() throws Exception
 	{
-		this.ImportExcelDoc = this.__ImportExcelDoc == null ? null : system.proxies.FileDocument.initialize(getContext(), __ImportExcelDoc);
-
 		// BEGIN USER CODE
-        long line = 0;
-		if( this.ImportExcelDoc == null )
-			throw new CoreException( "No excel document" );
-		
-		InputStream content = Core.getFileDocumentContent(this.getContext(),this.ImportExcelDoc.getMendixObject());
-		 
-		 try  {
-			 if (content != null) {
-					String fileName = (String) this.ImportExcelDoc.getMendixObject().getValue(this.getContext(), "Name");
-					if (fileName != null) {
-						int lastdot = fileName.lastIndexOf(".");
-						if (lastdot < 0)
-							throw new CoreException("Found file has no extension to derive format from.");
+		if (this.ImportExcelDoc == null)
+			throw new CoreException("No excel document");
 
-						String extension = fileName.substring(lastdot).toLowerCase();
+		String fileName = this.ImportExcelDoc.getName();
+		if (fileName == null || fileName.lastIndexOf('.') < 0)
+			throw new CoreException("Found file has no extension to derive format from.");
 
-						if (".xlsx".equalsIgnoreCase(extension)) {
-							 XSSFWorkbook workbook = new XSSFWorkbook(content);
-						     XSSFSheet sheet = workbook.getSheetAt(0);
-						     line = sheet.getLastRowNum();	
-						}else if (".xls".equalsIgnoreCase(extension)) {
-							 HSSFWorkbook workbook = new HSSFWorkbook(content);
-							 HSSFSheet sheet = workbook.getSheetAt(0);
-							 line = sheet.getLastRowNum();	
-					    }else {
-							throw new CoreException("The extension: " + extension + " is not supported.");
-						}
-					}// end if filename
-				 }// end if content
-		 } catch (Exception e) {
-				throw new CoreException(e);
-		  } finally {
-		        content.close();
-		  }
-		 
-		  return line;
+		String extension = fileName.substring(fileName.lastIndexOf('.')).toLowerCase(java.util.Locale.ROOT);
+		if (!".xlsx".equals(extension) && !".xls".equals(extension))
+			throw new CoreException("The extension: " + extension + " is not supported.");
+
+		// WorkbookFactory detects the real format from the content (not the file name) and
+		// POI 5.x applies its zip-bomb and XML entity protections while parsing.
+		try (InputStream content = Core.getFileDocumentContent(getContext(), this.ImportExcelDoc.getMendixObject());
+			 Workbook workbook = WorkbookFactory.create(content)) {
+			if (workbook.getNumberOfSheets() == 0)
+				return -1L;
+			Sheet sheet = workbook.getSheetAt(0);
+			return (long) sheet.getLastRowNum();
+		} catch (Exception e) {
+			throw new CoreException("Unable to read excel document: " + e.getMessage(), e);
+		}
 		// END USER CODE
 	}
 

@@ -10,9 +10,9 @@
 package tbncommon.actions;
 
 import com.mendix.systemwideinterfaces.core.IContext;
-import com.mendix.webui.CustomJavaAction;
+import com.mendix.systemwideinterfaces.core.UserAction;
 
-public class Logout extends CustomJavaAction<java.lang.Boolean>
+public class Logout extends UserAction<java.lang.Boolean>
 {
 	public Logout(IContext context)
 	{

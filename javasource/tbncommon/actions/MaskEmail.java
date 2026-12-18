@@ -9,41 +9,40 @@
 
 package tbncommon.actions;
 
-import org.apache.commons.lang3.StringUtils;
 import com.mendix.systemwideinterfaces.core.IContext;
-import com.mendix.webui.CustomJavaAction;
 import tbncommon.actions.MaskUtils;
+import com.mendix.systemwideinterfaces.core.UserAction;
 
-public class MaskEmail extends CustomJavaAction<java.lang.String>
+public class MaskEmail extends UserAction<java.lang.String>
 {
-	private java.lang.String email;
-	private java.lang.String mask;
+	private final java.lang.String email;
+	private final java.lang.String mask;
 
-	public MaskEmail(IContext context, java.lang.String email, java.lang.String mask)
+	public MaskEmail(
+		IContext context,
+		java.lang.String _email,
+		java.lang.String _mask
+	)
 	{
 		super(context);
-		this.email = email;
-		this.mask = mask;
+		this.email = _email;
+		this.mask = _mask;
 	}
 
 	@java.lang.Override
 	public java.lang.String executeAction() throws Exception
 	{
 		// BEGIN USER CODE
-	    try
-        {
-	        if (StringUtils.isBlank(email))
-	            throw new Exception("Email shout not be null");
+		if (email == null || email.trim().isEmpty())
+			throw new com.mendix.systemwideinterfaces.MendixRuntimeException("Email should not be empty.");
+		if (mask == null || mask.isEmpty())
+			throw new com.mendix.systemwideinterfaces.MendixRuntimeException("Mask should not be empty.");
 
-	        if (StringUtils.isBlank(mask))
-	            throw new Exception("Mask shout not be null");
-	        
-            return MaskUtils.maskEmailAddress(email, mask.charAt(0));
-        }
-        catch (Exception e)
-        {
-            throw new com.mendix.systemwideinterfaces.MendixRuntimeException(e);
-        }
+		try {
+			return MaskUtils.maskEmailAddress(email.trim(), mask.charAt(0));
+		} catch (Exception e) {
+			throw new com.mendix.systemwideinterfaces.MendixRuntimeException(e);
+		}
 		// END USER CODE
 	}
 

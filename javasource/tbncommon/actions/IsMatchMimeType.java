@@ -9,73 +9,54 @@
 
 package tbncommon.actions;
 
-import java.io.IOException;
 import java.io.InputStream;
-import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang3.StringUtils;
 import com.mendix.core.Core;
 import com.mendix.systemwideinterfaces.core.IContext;
 import com.mendix.systemwideinterfaces.core.IMendixObject;
-import com.mendix.webui.CustomJavaAction;
-import net.sf.jmimemagic.Magic;
-import net.sf.jmimemagic.MagicMatch;
-import net.sf.jmimemagic.MagicMatchNotFoundException;
+import tbncommon.FileTypeDetector;
+import com.mendix.systemwideinterfaces.core.UserAction;
 
 /**
  * Get a match from a stream of data.
  * MineType
  * Ex. application/pdf;application/msword;text/plain;application/zip;image/jpeg;image/png
  */
-public class IsMatchMimeType extends CustomJavaAction<java.lang.Boolean>
+public class IsMatchMimeType extends UserAction<java.lang.Boolean>
 {
-	private IMendixObject __File;
-	private system.proxies.FileDocument File;
-	private java.lang.String MimeType;
+	/** @deprecated use File.getMendixObject() instead. */
+	@java.lang.Deprecated(forRemoval = true)
+	private final IMendixObject __File;
+	private final system.proxies.FileDocument File;
+	private final java.lang.String MimeType;
 
-	public IsMatchMimeType(IContext context, IMendixObject File, java.lang.String MimeType)
+	public IsMatchMimeType(
+		IContext context,
+		IMendixObject _file,
+		java.lang.String _mimeType
+	)
 	{
 		super(context);
-		this.__File = File;
-		this.MimeType = MimeType;
+		this.__File = _file;
+		this.File = _file == null ? null : system.proxies.FileDocument.initialize(getContext(), _file);
+		this.MimeType = _mimeType;
 	}
 
 	@java.lang.Override
 	public java.lang.Boolean executeAction() throws Exception
 	{
-		this.File = this.__File == null ? null : system.proxies.FileDocument.initialize(getContext(), __File);
-
 		// BEGIN USER CODE
-		InputStream is = null;
-		InputStream ins = null;
-		try {
-			is = Core.getFileDocumentContent(getContext(), __File);
-			boolean isVdo = this.isVideoType(is);
-			
-			if(isVdo) {
-				return StringUtils.containsIgnoreCase(MimeType,"video/mp4")?true:false;
-			}else {
-				ins = Core.getFileDocumentContent(getContext(), __File);
-				byte[] data = IOUtils.toByteArray(ins);
-				MagicMatch match = Magic.getMagicMatch(data);
-				
-				Core.getLogger("MIME-TYPE").info("mime-type: " + match.getMimeType());
-				
-				
-				return StringUtils.containsIgnoreCase(MimeType, match.getMimeType());
-			}
-		} catch (MagicMatchNotFoundException eNF) {
-			return true;
+		if (__File == null || MimeType == null || MimeType.trim().isEmpty())
+			return false;
+
+		// Fails closed: unknown content returns false (previous versions returned true).
+		try (InputStream is = Core.getFileDocumentContent(getContext(), __File)) {
+			FileTypeDetector.FileType type = FileTypeDetector.detect(is);
+			Core.getLogger("MIME-TYPE").debug("mime-type: " + FileTypeDetector.describe(type));
+			return type.matchesAny(MimeType);
 		} catch (Exception e) {
-			Core.getLogger("MIME-TYPE").error("mime-type: " +e);
+			Core.getLogger("MIME-TYPE").error("Unable to detect mime-type", e);
 			throw new com.mendix.systemwideinterfaces.MendixRuntimeException(e);
-		} finally {
-			if(ins!=null){
-				ins.close();
-			}
-			is.close();
 		}
-			
-		
 		// END USER CODE
 	}
 
@@ -90,49 +71,5 @@ public class IsMatchMimeType extends CustomJavaAction<java.lang.Boolean>
 	}
 
 	// BEGIN EXTRA CODE
-    private String convertToHex(InputStream is) throws IOException {
-		
-        int bytesCounter = 0;
-        int value = 0;
-        StringBuilder sbHex = new StringBuilder();
-        //StringBuilder sbText = new StringBuilder();
-        StringBuilder sbResult = new StringBuilder();
-        
-        int i = 0;
-        int max = 10000;
-
-        while ((value = is.read()) != -1 && i++ < max) {
-            //convert to hex value with "X" formatter
-            sbHex.append(String.format("%02X ", value));
-
-            //if 16 bytes are read, reset the counter, 
-            //clear the StringBuilder for formatting purpose only.
-            if (bytesCounter == 15) {
-                sbResult.append(sbHex).append("\n");
-                sbHex.setLength(0);
-                bytesCounter = 0;
-                break;
-            } else {
-                bytesCounter++;
-            }
-        }
-
-        //if still got content
-        if (bytesCounter != 0) {
-            sbResult.append(sbHex).append("\n");
-        }
- 
-        return sbResult.toString();
-   }
-
-   private boolean isVideoType(InputStream is) throws IOException {
-	    String hex=convertToHex(is);
-		boolean result = false;
-		
-		if(StringUtils.containsIgnoreCase(hex,"00 00 00 18 66 74 79 70 6D 70 34 32")){ 
-		    result = true;
-		}
-		return result;
-   }
 	// END EXTRA CODE
 }

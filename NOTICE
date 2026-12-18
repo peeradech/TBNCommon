@@ -1,0 +1,9 @@
+TBNCommon
+Copyright 2020-2026 TBN
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It uses the following third-party libraries, resolved by Gradle as managed
+dependencies and not redistributed in source form:
+- Apache POI (Apache License 2.0)
+- Joda-Time (Apache License 2.0)

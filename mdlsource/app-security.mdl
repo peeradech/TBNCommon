@@ -1,0 +1,7 @@
+mdl 1;
+
+/* Test app security: Production level (the runtime applies entity, page and
+   microflow access) and no demo users.
+   Password policy minimum length 8 (lint SEC002) has no MDL statement in mxcli
+   0.36/0.38: set it in Studio Pro > App Security > Password policy. */
+alter app security ( SecurityLevel: PRODUCTION, EnableDemoUsers: FALSE );

@@ -1,0 +1,7 @@
+mdl 1;
+
+/* TBNCommon release version, used by Export module package. */
+alter module "TBNCommon" set (Version: '5.0.0');
+
+/* Shown in Studio Pro on the module's domain model, and in reports. */
+alter module "TBNCommon" set documentation 'TBNCommon 5.0.0: reusable Java actions, microflows and rules for dates with locale (Thai Buddhist calendar), file type validation by content, Excel row counting, file storage, string masking, Thai validation rules and Thai amount wording. Requires Community Commons 11.x. See README.md.';

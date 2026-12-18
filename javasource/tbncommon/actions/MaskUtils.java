@@ -1,14 +1,15 @@
 package tbncommon.actions;
 
-import org.apache.commons.lang3.StringUtils;
-
 public class MaskUtils
 {
+    /**
+     * Replaces the characters from start (inclusive) to end (exclusive) with maskChar.
+     * start is clamped to 0 and end to the text length.
+     */
     public static String maskString(String strText, int start, int end, char maskChar)
             throws Exception
     {
-
-        if (strText == null || strText.equals(""))
+        if (strText == null || strText.isEmpty())
             return "";
 
         if (start < 0)
@@ -18,31 +19,35 @@ public class MaskUtils
             end = strText.length();
 
         if (start > end)
-            throw new Exception("End index cannot be greater than start index");
+            throw new Exception("Start index cannot be greater than end index");
 
-        int maskLength = end - start;
-
-        if (maskLength == 0)
+        if (start == end)
             return strText;
 
-        String strMaskString = StringUtils.repeat(maskChar, maskLength);
-
-        return StringUtils.overlay(strText, strMaskString, start, end);
+        StringBuilder sb = new StringBuilder(strText);
+        for (int i = start; i < end; i++)
+            sb.setCharAt(i, maskChar);
+        return sb.toString();
     }
 
+    /**
+     * Masks the local part of an e-mail address with maskChar, keeping the first and last character
+     * when the local part has 4 or more characters. The domain is kept. A value without '@' is masked
+     * with the same rule as a whole, so the input is never returned unmasked.
+     */
     public static String maskEmailAddress(String strEmail, char maskChar) throws Exception
     {
+        if (strEmail == null || strEmail.isEmpty())
+            return "";
 
-        String[] parts = strEmail.split("@");
+        int at = strEmail.lastIndexOf('@');
+        String local = at < 0 ? strEmail : strEmail.substring(0, at);
+        String domain = at < 0 ? "" : strEmail.substring(at);
 
-        //mask first part
-        String strId = "";
-        if (parts[0].length() < 4)
-            strId = maskString(parts[0], 0, parts[0].length(), '*');
-        else
-            strId = maskString(parts[0], 1, parts[0].length() - 1, '*');
+        String maskedLocal = local.length() < 4
+                ? maskString(local, 0, local.length(), maskChar)
+                : maskString(local, 1, local.length() - 1, maskChar);
 
-        //now append the domain part to the masked id part
-        return strId + "@" + parts[1];
+        return maskedLocal + domain;
     }
 }

@@ -9,37 +9,46 @@
 
 package tbncommon.actions;
 
-import org.apache.commons.codec.digest.DigestUtils;
+import java.io.InputStream;
+import java.security.MessageDigest;
 import com.mendix.core.Core;
 import com.mendix.systemwideinterfaces.core.IContext;
 import com.mendix.systemwideinterfaces.core.IMendixObject;
-import com.mendix.webui.CustomJavaAction;
+import com.mendix.systemwideinterfaces.core.UserAction;
 
-public class HashFile extends CustomJavaAction<java.lang.String>
+public class HashFile extends UserAction<java.lang.String>
 {
-	private IMendixObject __file;
-	private system.proxies.FileDocument file;
+	/** @deprecated use file.getMendixObject() instead. */
+	@java.lang.Deprecated(forRemoval = true)
+	private final IMendixObject __file;
+	private final system.proxies.FileDocument file;
 
-	public HashFile(IContext context, IMendixObject file)
+	public HashFile(
+		IContext context,
+		IMendixObject _file
+	)
 	{
 		super(context);
-		this.__file = file;
+		this.__file = _file;
+		this.file = _file == null ? null : system.proxies.FileDocument.initialize(getContext(), _file);
 	}
 
 	@java.lang.Override
 	public java.lang.String executeAction() throws Exception
 	{
-		this.file = this.__file == null ? null : system.proxies.FileDocument.initialize(getContext(), __file);
-
 		// BEGIN USER CODE
-        try
-        {
-            return DigestUtils.md5Hex(Core.getFileDocumentContent(getContext(), __file)).toUpperCase();
-        }
-        catch (Exception e)
-        {
-            throw new com.mendix.systemwideinterfaces.MendixRuntimeException(e);
-        }
+		if (__file == null)
+			throw new IllegalArgumentException("File should not be empty.");
+
+		// MD5 is kept for backward compatibility (checksum / duplicate detection only).
+		// Do not use this value for security decisions such as integrity or signatures.
+		MessageDigest digest = MessageDigest.getInstance("MD5");
+		try (InputStream is = new java.security.DigestInputStream(Core.getFileDocumentContent(getContext(), __file), digest)) {
+			is.transferTo(java.io.OutputStream.nullOutputStream());
+			return java.util.HexFormat.of().withUpperCase().formatHex(digest.digest());
+		} catch (Exception e) {
+			throw new com.mendix.systemwideinterfaces.MendixRuntimeException(e);
+		}
 		// END USER CODE
 	}
 
